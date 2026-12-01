@@ -9,14 +9,14 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 // rules); aborting is synchronous so no timers are needed here.
 
 describe('Abort', () => {
-	it('a fresh abort is not aborted', () => {
+	it('starts non-aborted on construction', () => {
 		const abort = new Abort()
 
 		expect(abort.aborted).toBe(false)
 		expect(abort.signal.aborted).toBe(false)
 	})
 
-	it('abort() flips aborted and fires signal', () => {
+	it('flips aborted and fires signal on abort()', () => {
 		const abort = new Abort()
 		const fired = createRecorder<readonly []>()
 		abort.signal.addEventListener('abort', fired.handler)
@@ -28,7 +28,7 @@ describe('Abort', () => {
 		expect(fired.count).toBe(1)
 	})
 
-	it('abort(reason) propagates the reason on the signal', () => {
+	it('propagates the reason on the signal', () => {
 		const abort = new Abort()
 		const reason = new Error('cancelled')
 
@@ -37,7 +37,7 @@ describe('Abort', () => {
 		expect(abort.signal.reason).toBe(reason)
 	})
 
-	it('abort() is idempotent — a second abort(reason2) is a no-op', () => {
+	it('stays idempotent so a second abort(reason2) is a no-op', () => {
 		const abort = new Abort()
 		const first = new Error('first')
 		const second = new Error('second')
@@ -89,13 +89,13 @@ describe('Abort', () => {
 		expect(parent.signal.aborted).toBe(false)
 	})
 
-	it('id is honored when supplied', () => {
+	it('honors a caller-supplied id', () => {
 		const abort = new Abort({ id: 'job-1' })
 
 		expect(abort.id).toBe('job-1')
 	})
 
-	it('id is stable across reads and unique across instances', () => {
+	it('keeps id stable across reads and unique across instances', () => {
 		const abort = new Abort()
 		const other = new Abort()
 
@@ -103,7 +103,7 @@ describe('Abort', () => {
 		expect(abort.id).not.toBe(other.id)
 	})
 
-	it('default ids are unique across many instances', () => {
+	it('generates distinct default ids across many instances', () => {
 		// A UUID collision would silently alias two unrelated cancellations — assert
 		// the default `id` is distinct across a large batch, not a pair.
 		const ids = new Set(Array.from({ length: 1_000 }, () => new Abort().id))
@@ -118,7 +118,7 @@ describe('Abort', () => {
 	// reason is `undefined` (or omitted). A consumer reading `signal.reason` must
 	// know which case it is in — these pin every shape the task calls out.
 
-	it('abort() with no reason yields a default AbortError DOMException, not undefined', () => {
+	it('yields a default AbortError DOMException when aborted with no reason', () => {
 		const abort = new Abort()
 
 		abort.abort()
@@ -129,7 +129,7 @@ describe('Abort', () => {
 		expect(abort.signal.reason.name).toBe('AbortError')
 	})
 
-	it('abort(undefined) is treated as no reason — also the default AbortError', () => {
+	it('treats abort(undefined) as no reason and yields the default AbortError', () => {
 		const abort = new Abort()
 
 		abort.abort(undefined)
@@ -138,7 +138,7 @@ describe('Abort', () => {
 		expect(abort.signal.reason.name).toBe('AbortError')
 	})
 
-	it('abort(reason) preserves a string reason by identity', () => {
+	it('preserves a string reason by identity', () => {
 		const abort = new Abort()
 
 		abort.abort('user navigated away')
@@ -146,7 +146,7 @@ describe('Abort', () => {
 		expect(abort.signal.reason).toBe('user navigated away')
 	})
 
-	it('abort(reason) preserves an object reason by identity', () => {
+	it('preserves an object reason by identity', () => {
 		const abort = new Abort()
 		const reason = { code: 'CANCELLED', detail: 'tab closed' }
 
@@ -155,7 +155,7 @@ describe('Abort', () => {
 		expect(abort.signal.reason).toBe(reason)
 	})
 
-	it('abort(reason) preserves defined falsy reasons (null, 0, empty string, false) verbatim', () => {
+	it('preserves defined falsy reasons (null, 0, empty string, false) verbatim', () => {
 		// Each DEFINED falsy value is a real reason — a naive `if (reason)` guard
 		// would wrongly drop these. Object.is proves the exact value survived.
 		for (const reason of [null, 0, '', false]) {
@@ -168,7 +168,7 @@ describe('Abort', () => {
 		}
 	})
 
-	it('abort(reason) preserves NaN as the reason by identity', () => {
+	it('preserves NaN as the reason by identity', () => {
 		const abort = new Abort()
 
 		abort.abort(Number.NaN)
@@ -177,7 +177,7 @@ describe('Abort', () => {
 		expect(Object.is(abort.signal.reason, Number.NaN)).toBe(true)
 	})
 
-	it('the FIRST reason sticks even when it is a falsy 0 and a later abort passes a truthy reason', () => {
+	it('retains the first falsy 0 reason even when followed by a truthy reason', () => {
 		const abort = new Abort()
 
 		abort.abort(0)
@@ -187,7 +187,7 @@ describe('Abort', () => {
 		expect(Object.is(abort.signal.reason, 0)).toBe(true)
 	})
 
-	it('triple abort() fires the signal exactly once and keeps the first reason', () => {
+	it('fires once across triple abort() calls and keeps the first reason', () => {
 		const abort = new Abort()
 		const first = new Error('first')
 		const fired = createRecorder<readonly []>()
@@ -207,7 +207,7 @@ describe('Abort', () => {
 	// `AbortSignal.any` composite fires synchronously. A real production case —
 	// spawning a sub-task under a request whose deadline already blew.
 
-	it('a parent that is already aborted at construction makes the handle born aborted, carrying the parent reason', () => {
+	it('creates a born-aborted handle carrying the parent reason when the parent is already aborted', () => {
 		const parent = new AbortController()
 		const parentReason = new Error('parent already dead')
 		parent.abort(parentReason)
@@ -221,7 +221,7 @@ describe('Abort', () => {
 		expect(abort.signal.reason).toBe(parentReason)
 	})
 
-	it('calling abort() on a handle born aborted from its parent is a safe no-op (reason unchanged)', () => {
+	it('keeps a handle born aborted from its parent unchanged on a subsequent own abort', () => {
 		const parent = new AbortController()
 		const parentReason = new Error('parent dead')
 		parent.abort(parentReason)
@@ -280,7 +280,7 @@ describe('Abort', () => {
 		expect(child.signal.reason).toBe('mid')
 	})
 
-	it('a chained child still fires on its OWN abort without disturbing its ancestors', () => {
+	it('fires a chained child on its own abort without disturbing its ancestors', () => {
 		const grandparent = new Abort()
 		const parent = new Abort({ signal: grandparent.signal })
 		const child = new Abort({ signal: parent.signal })
@@ -295,7 +295,7 @@ describe('Abort', () => {
 
 	// ── new Abort ↔ createAbort parity ───────────────────────────────────────
 
-	it('new Abort and createAbort behave identically for parent linking and reason propagation', () => {
+	it('matches createAbort behavior for parent linking and reason propagation', () => {
 		const parentA = new AbortController()
 		const parentB = new AbortController()
 		const constructed = new Abort({ id: 'x', signal: parentA.signal })
@@ -315,14 +315,14 @@ describe('Abort', () => {
 	// Omitting `id` falls back to `crypto.randomUUID()`, while an empty string
 	// is preserved verbatim (it is not "falsy therefore absent").
 
-	it('an omitted id falls back to a generated non-empty id', () => {
+	it('generates a non-empty fallback id when id is omitted', () => {
 		const abort = new Abort()
 
 		expect(typeof abort.id).toBe('string')
 		expect(abort.id.length > 0).toBe(true)
 	})
 
-	it('an empty-string id is preserved verbatim, not replaced by a generated id', () => {
+	it('preserves an empty-string id verbatim instead of replacing it', () => {
 		const abort = new Abort({ id: '' })
 
 		expect(abort.id).toBe('')
@@ -346,14 +346,14 @@ describe('Abort', () => {
 // ── Type-level shape (positive assertions only) ────────────────────────────
 
 describe('Abort types', () => {
-	it('AbortInterface exposes id, signal, aborted, and abort()', () => {
+	it('exposes id, signal, aborted, and abort() on AbortInterface', () => {
 		expectTypeOf<AbortInterface>().toHaveProperty('id').toEqualTypeOf<string>()
 		expectTypeOf<AbortInterface>().toHaveProperty('signal').toEqualTypeOf<AbortSignal>()
 		expectTypeOf<AbortInterface>().toHaveProperty('aborted').toEqualTypeOf<boolean>()
 		expectTypeOf<AbortInterface['abort']>().toBeFunction()
 	})
 
-	it('createAbort returns an AbortInterface', () => {
+	it('returns an AbortInterface from createAbort', () => {
 		expectTypeOf(createAbort()).toEqualTypeOf<AbortInterface>()
 	})
 })

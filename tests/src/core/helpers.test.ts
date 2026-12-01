@@ -105,7 +105,7 @@ describe('linkSignal', () => {
 		expect(linkSignal(controller.signal, undefined)).toBe(controller.signal)
 	})
 
-	it('a born-aborted parent makes the result immediately aborted with its reason', () => {
+	it('marks the result aborted immediately with a born-aborted parent reason', () => {
 		const own = new AbortController()
 		const parent = new AbortController()
 		const reason = new Error('parent already dead')
@@ -117,7 +117,7 @@ describe('linkSignal', () => {
 		expect(linked.reason).toBe(reason)
 	})
 
-	it('the parent aborting later fires the linked result', () => {
+	it('fires the linked result when the parent aborts later', () => {
 		const own = new AbortController()
 		const parent = new AbortController()
 		const linked = linkSignal(own.signal, parent.signal)
@@ -132,7 +132,7 @@ describe('linkSignal', () => {
 		expect(fired.count).toBe(1)
 	})
 
-	it('the own signal aborting fires the result without touching the parent', () => {
+	it('fires the linked result when the own signal aborts without touching the parent', () => {
 		const own = new AbortController()
 		const parent = new AbortController()
 		const linked = linkSignal(own.signal, parent.signal)

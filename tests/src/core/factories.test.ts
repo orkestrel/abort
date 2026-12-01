@@ -36,7 +36,7 @@ describe('createAbort', () => {
 		expect(abort.aborted).toBe(true)
 	})
 
-	it('return type matches AbortInterface', () => {
+	it('matches AbortInterface in its return type', () => {
 		expectTypeOf(createAbort()).toEqualTypeOf<AbortInterface>()
 	})
 })
