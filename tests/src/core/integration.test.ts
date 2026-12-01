@@ -1,7 +1,11 @@
 import { fileURLToPath } from 'node:url'
 import {
+	appendMatrixConflict,
 	collectMatrixOwed,
+	dropMatrixRow,
 	executeScenarios,
+	replaceMatrixOutcome,
+	replaceMatrixWhy,
 	scanMatrix,
 	scanMatrixCases,
 	scanMatrixConflicts,
@@ -21,10 +25,6 @@ import {
 	ABORT_STATES,
 	ABORT_SURFACES,
 	buildAbortScenarios,
-	cloneMatrixWithConflictingRow,
-	cloneMatrixWithDroppedRow,
-	cloneMatrixWithSpokenWhy,
-	cloneMatrixWithTransitionTarget,
 	collectAbortMatrixCases,
 	createAbortScenarioContext,
 } from '../../setupServer.js'
@@ -112,7 +112,7 @@ describe('integration — abort decision and transition matrix', () => {
 
 describe('integration — abort matrix planted-fault negative controls', () => {
 	it('catches a dropped transition row through transition and case scanners', () => {
-		const mutated = cloneMatrixWithDroppedRow(ABORT_MATRIX, 'abort-4')
+		const mutated = dropMatrixRow(ABORT_MATRIX, 'abort-4')
 		const transitionFindings = scanMatrixTransitions(mutated, {
 			states: ABORT_STATES,
 			events: ABORT_EVENTS,
@@ -128,13 +128,7 @@ describe('integration — abort matrix planted-fault negative controls', () => {
 	})
 
 	it('catches a planted conflicting outcome through scanMatrix', () => {
-		const mutated = cloneMatrixWithConflictingRow(
-			ABORT_MATRIX,
-			'abort-4',
-			'abort-999',
-			'reason',
-			'kept',
-		)
+		const mutated = appendMatrixConflict(ABORT_MATRIX, 'abort-4', 'reason', 'kept', 'abort-999')
 		const findings = scanMatrix(mutated)
 
 		expect(findings.some((finding) => finding.rule === 'conflict')).toBe(true)
@@ -165,7 +159,7 @@ describe('integration — abort matrix planted-fault negative controls', () => {
 	})
 
 	it('catches a terminal-state exit through scanMatrixTransitions', () => {
-		const mutated = cloneMatrixWithTransitionTarget(ABORT_MATRIX, 'abort-8', 'active')
+		const mutated = replaceMatrixOutcome(ABORT_MATRIX, 'abort-8', 'to', 'active')
 		const findings = scanMatrixTransitions(mutated, {
 			states: ABORT_STATES,
 			events: ABORT_EVENTS,
@@ -185,7 +179,7 @@ describe('integration — abort matrix planted-fault negative controls', () => {
 	})
 
 	it('catches an ungrounded prose concept through scanMatrixSpoken', () => {
-		const mutated = cloneMatrixWithSpokenWhy(
+		const mutated = replaceMatrixWhy(
 			ABORT_MATRIX,
 			'abort-4',
 			'Without a parent signal abort falls back to defaultError.',
